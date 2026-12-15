@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اليوم الأول — عرض صفحات PDF</title>
+<style>
+  :root{--pdf-color:#0b7a5a;--pdf-soft:#07543f;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:Cairo,"Segoe UI",Tahoma,Arial,sans-serif;background:#f4f8f6;color:#000;font-weight:700;}
+  .hero{background:linear-gradient(135deg,#07543f,#0b7a5a 55%,#0e9a72);color:#fff;padding:30px 20px 36px;}
+  .hero-inner{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;}
+  .hero-badge{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);padding:6px 12px;border-radius:999px;font-size:.9rem;margin-bottom:10px;}
+  h1{margin:0;font-size:2rem;font-weight:900;color:#fff;}
+  .hero p{margin:8px 0 14px;color:#fff;font-size:1rem;font-weight:800;}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:8px;}
+  .pdf-link{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:#fff!important;font-weight:900;padding:9px 14px;border-radius:999px;background:var(--pdf-color);border:2px solid rgba(255,255,255,.5);}
+  .pdf-link.alt{background:#042c22;}
+  .hero-icon{font-size:4rem;animation:bounce 2s infinite;}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  .wrap{max-width:1180px;margin:22px auto;padding:0 16px;}
+  .viewer-card,.strip-card{background:#fff;border:2px solid #dceae5;border-radius:22px;box-shadow:0 10px 28px rgba(6,58,43,.08);overflow:hidden;margin-bottom:20px;}
+  .viewer-toolbar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px;background:var(--pdf-soft);color:#fff;}
+  .nav-btn{border:0;border-radius:999px;background:#fff;color:var(--pdf-soft);font-weight:900;font-family:inherit;padding:9px 15px;cursor:pointer;}
+  .nav-btn.small{padding:8px 12px;}
+  .nav-btn:disabled{opacity:.45;cursor:not-allowed;}
+  .page-info{color:#fff;font-weight:900;font-size:1.05rem;min-width:150px;text-align:center;}
+  .jump{color:#fff;display:inline-flex;align-items:center;gap:7px;font-weight:800;}
+  .jump input{width:74px;border:0;border-radius:10px;padding:8px;text-align:center;font-family:inherit;font-weight:900;}
+  .stage{height:min(72vh,760px);background:#eef3f1;}
+  .stage iframe{width:100%;height:100%;border:0;display:block;}
+  .note{margin:0;padding:12px 16px;background:#f7fbf9;color:#123;font-weight:800;font-size:.92rem;}
+  .strip-head{padding:16px 18px 8px;}
+  .strip-head h2{margin:0;font-size:1.3rem;font-weight:900;}
+  .strip-head p{margin:6px 0 0;color:#234;font-weight:700;}
+  .filmstrip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:14px 18px 20px;direction:rtl;cursor:grab;background:#fbfdfc;}
+  .filmstrip:active{cursor:grabbing;}
+  .filmstrip::-webkit-scrollbar{height:12px;}
+  .filmstrip::-webkit-scrollbar-thumb{background:#9cc9b8;border-radius:999px;}
+  .page-thumb{flex:0 0 170px;scroll-snap-align:center;background:#fff;border:3px solid transparent;border-radius:16px;padding:8px;cursor:pointer;position:relative;box-shadow:0 4px 12px rgba(6,58,43,.08);}
+  .page-thumb.active{border-color:var(--pdf-color);box-shadow:0 0 0 4px rgba(11,122,90,.14);}
+  .page-thumb img{width:100%;height:220px;object-fit:contain;background:#f1f5f3;border-radius:10px;display:block;pointer-events:none;}
+  .thumb-no{position:absolute;top:12px;right:12px;background:var(--pdf-color);color:#fff;border-radius:999px;min-width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:900;}
+  .thumb-cap{display:block;margin-top:7px;color:#042c22;font-weight:900;font-size:.9rem;}
+  .footer{background:#042c22;color:#fff;text-align:center;padding:18px;font-weight:800;}
+  .footer a{color:#fff;font-weight:900;}
+  @media (max-width:700px){h1{font-size:1.5rem}.stage{height:62vh}.page-thumb{flex-basis:140px}.page-thumb img{height:180px}}
+
+  /* عرض الصفحة النافذة */
+  .lightbox{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.95);padding:76px 18px 18px;}
+  .lightbox.open{display:flex;}
+  .lb-figure{margin:0;max-width:min(88vw,1100px);max-height:86vh;display:flex;flex-direction:column;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:12px;}
+  .lb-figure img{max-width:100%;max-height:78vh;object-fit:contain;border-radius:10px;background:#f2f6f4;display:block;}
+  .lb-figure figcaption{color:#042c22;font-weight:900;font-size:1rem;}
+  .lb-close,.lb-nav{border:0;border-radius:999px;font-family:inherit;font-weight:900;cursor:pointer;color:#fff;flex-shrink:0;}
+  .lb-close{position:absolute;top:16px;left:18px;background:#c62828;padding:11px 18px;font-size:1rem;}
+  .lb-nav{width:62px;height:62px;font-size:1.7rem;background:#0b7a5a;}
+  .lb-nav:disabled{opacity:.4;cursor:not-allowed;}
+  .lb-tip{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#fff;font-weight:800;font-size:.85rem;opacity:.85;}
+  @media (max-width:700px){.lb-nav{width:46px;height:46px;font-size:1.3rem}.lb-figure{max-width:94vw;padding:8px}.lb-figure img{max-height:70vh}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <div>
+      <div class="hero-badge">الإدارة العامة لشئون القيادات التربوية — الدفعة الخامسة</div>
+      <h1>اليوم الأول <span aria-hidden="true">📘</span></h1>
+      <p>عرض أفقي لصفحات ملف PDF (84 صفحة) — تنقّل بسلاسة بين الصفحات</p>
+      <div class="hero-actions">
+        <a class="pdf-link" href="day1.pdf" download>⬇️ تحميل ملف PDF</a>
+        <a class="pdf-link alt" href="index.html">🏠 العودة للتطبيق التفاعلي</a>
+        <a class="pdf-link alt" href="index.html#tab-1">🃏 بطاقات وأسئلة اليوم الأول</a>
+      </div>
+    </div>
+    <div class="hero-icon" aria-hidden="true">📘</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="viewer-card">
+    <div class="viewer-toolbar">
+      <button class="nav-btn" id="prevBtn" onclick="goToPage(currentPage-1)">⏮️ السابق</button>
+      <div class="page-info" id="pageInfo">الصفحة 1 من 84</div>
+      <button class="nav-btn" id="nextBtn" onclick="goToPage(currentPage+1)">التالي ⏭️</button>
+      <label class="jump">اذهب إلى
+        <input id="pageInput" type="number" min="1" max="84" value="1">
+        <button class="nav-btn small" onclick="goToPage(parseInt(document.getElementById('pageInput').value,10))">اذهب</button>
+      </label>
+    </div>
+    <div class="stage">
+      <iframe id="pdfFrame" title="عرض ملف اليوم الأول" src="day1.pdf#page=1"></iframe>
+    </div>
+    <p class="note">💡 استخدم أدوات عارض PDF المدمجة للتكبير والطباعة، أو اختر صفحة من الشريط الأفقي أدناه. يمكنك أيضًا استخدام أسهم لوحة المفاتيح.</p>
+  </section>
+
+  <section class="strip-card">
+    <div class="strip-head">
+      <h2>شريط الصفحات <span aria-hidden="true">↔️</span></h2>
+      <p>اسحب الشريط يمينًا ويسارًا، أو مرّر بالماوس، أو اضغط على أي صفحة للانتقال إليها مباشرة.</p>
+    </div>
+    <div class="filmstrip" id="filmstrip">
+        <button class="page-thumb" data-page="1" aria-label="الصفحة 1"><span class="thumb-no">1</span><img src="pdf-pages/day1/page-001.jpg" alt="صفحة 1" loading="lazy"><span class="thumb-cap">صفحة 1</span></button>
+        <button class="page-thumb" data-page="2" aria-label="الصفحة 2"><span class="thumb-no">2</span><img src="pdf-pages/day1/page-002.jpg" alt="صفحة 2" loading="lazy"><span class="thumb-cap">صفحة 2</span></button>
+        <button class="page-thumb" data-page="3" aria-label="الصفحة 3"><span class="thumb-no">3</span><img src="pdf-pages/day1/page-003.jpg" alt="صفحة 3" loading="lazy"><span class="thumb-cap">صفحة 3</span></button>
+        <button class="page-thumb" data-page="4" aria-label="الصفحة 4"><span class="thumb-no">4</span><img src="pdf-pages/day1/page-004.jpg" alt="صفحة 4" loading="lazy"><span class="thumb-cap">صفحة 4</span></button>
+        <button class="page-thumb" data-page="5" aria-label="الصفحة 5"><span class="thumb-no">5</span><img src="pdf-pages/day1/page-005.jpg" alt="صفحة 5" loading="lazy"><span class="thumb-cap">صفحة 5</span></button>
+        <button class="page-thumb" data-page="6" aria-label="الصفحة 6"><span class="thumb-no">6</span><img src="pdf-pages/day1/page-006.jpg" alt="صفحة 6" loading="lazy"><span class="thumb-cap">صفحة 6</span></button>
+        <button class="page-thumb" data-page="7" aria-label="الصفحة 7"><span class="thumb-no">7</span><img src="pdf-pages/day1/page-007.jpg" alt="صفحة 7" loading="lazy"><span class="thumb-cap">صفحة 7</span></button>
+        <button class="page-thumb" data-page="8" aria-label="الصفحة 8"><span class="thumb-no">8</span><img src="pdf-pages/day1/page-008.jpg" alt="صفحة 8" loading="lazy"><span class="thumb-cap">صفحة 8</span></button>
+        <button class="page-thumb" data-page="9" aria-label="الصفحة 9"><span class="thumb-no">9</span><img src="pdf-pages/day1/page-009.jpg" alt="صفحة 9" loading="lazy"><span class="thumb-cap">صفحة 9</span></button>
+        <button class="page-thumb" data-page="10" aria-label="الصفحة 10"><span class="thumb-no">10</span><img src="pdf-pages/day1/page-010.jpg" alt="صفحة 10" loading="lazy"><span class="thumb-cap">صفحة 10</span></button>
+        <button class="page-thumb" data-page="11" aria-label="الصفحة 11"><span class="thumb-no">11</span><img src="pdf-pages/day1/page-011.jpg" alt="صفحة 11" loading="lazy"><span class="thumb-cap">صفحة 11</span></button>
+        <button class="page-thumb" data-page="12" aria-label="الصفحة 12"><span class="thumb-no">12</span><img src="pdf-pages/day1/page-012.jpg" alt="صفحة 12" loading="lazy"><span class="thumb-cap">صفحة 12</span></button>
+        <button class="page-thumb" data-page="13" aria-label="الصفحة 13"><span class="thumb-no">13</span><img src="pdf-pages/day1/page-013.jpg" alt="صفحة 13" loading="lazy"><span class="thumb-cap">صفحة 13</span></button>
+        <button class="page-thumb" data-page="14" aria-label="الصفحة 14"><span class="thumb-no">14</span><img src="pdf-pages/day1/page-014.jpg" alt="صفحة 14" loading="lazy"><span class="thumb-cap">صفحة 14</span></button>
+        <button class="page-thumb" data-page="15" aria-label="الصفحة 15"><span class="thumb-no">15</span><img src="pdf-pages/day1/page-015.jpg" alt="صفحة 15" loading="lazy"><span class="thumb-cap">صفحة 15</span></button>
+        <button class="page-thumb" data-page="16" aria-label="الصفحة 16"><span class="thumb-no">16</span><img src="pdf-pages/day1/page-016.jpg" alt="صفحة 16" loading="lazy"><span class="thumb-cap">صفحة 16</span></button>
+        <button class="page-thumb" data-page="17" aria-label="الصفحة 17"><span class="thumb-no">17</span><img src="pdf-pages/day1/page-017.jpg" alt="صفحة 17" loading="lazy"><span class="thumb-cap">صفحة 17</span></button>
+        <button class="page-thumb" data-page="18" aria-label="الصفحة 18"><span class="thumb-no">18</span><img src="pdf-pages/day1/page-018.jpg" alt="صفحة 18" loading="lazy"><span class="thumb-cap">صفحة 18</span></button>
+        <button class="page-thumb" data-page="19" aria-label="الصفحة 19"><span class="thumb-no">19</span><img src="pdf-pages/day1/page-019.jpg" alt="صفحة 19" loading="lazy"><span class="thumb-cap">صفحة 19</span></button>
+        <button class="page-thumb" data-page="20" aria-label="الصفحة 20"><span class="thumb-no">20</span><img src="pdf-pages/day1/page-020.jpg" alt="صفحة 20" loading="lazy"><span class="thumb-cap">صفحة 20</span></button>
+        <button class="page-thumb" data-page="21" aria-label="الصفحة 21"><span class="thumb-no">21</span><img src="pdf-pages/day1/page-021.jpg" alt="صفحة 21" loading="lazy"><span class="thumb-cap">صفحة 21</span></button>
+        <button class="page-thumb" data-page="22" aria-label="الصفحة 22"><span class="thumb-no">22</span><img src="pdf-pages/day1/page-022.jpg" alt="صفحة 22" loading="lazy"><span class="thumb-cap">صفحة 22</span></button>
+        <button class="page-thumb" data-page="23" aria-label="الصفحة 23"><span class="thumb-no">23</span><img src="pdf-pages/day1/page-023.jpg" alt="صفحة 23" loading="lazy"><span class="thumb-cap">صفحة 23</span></button>
+        <button class="page-thumb" data-page="24" aria-label="الصفحة 24"><span class="thumb-no">24</span><img src="pdf-pages/day1/page-024.jpg" alt="صفحة 24" loading="lazy"><span class="thumb-cap">صفحة 24</span></button>
+        <button class="page-thumb" data-page="25" aria-label="الصفحة 25"><span class="thumb-no">25</span><img src="pdf-pages/day1/page-025.jpg" alt="صفحة 25" loading="lazy"><span class="thumb-cap">صفحة 25</span></button>
+        <button class="page-thumb" data-page="26" aria-label="الصفحة 26"><span class="thumb-no">26</span><img src="pdf-pages/day1/page-026.jpg" alt="صفحة 26" loading="lazy"><span class="thumb-cap">صفحة 26</span></button>
+        <button class="page-thumb" data-page="27" aria-label="الصفحة 27"><span class="thumb-no">27</span><img src="pdf-pages/day1/page-027.jpg" alt="صفحة 27" loading="lazy"><span class="thumb-cap">صفحة 27</span></button>
+        <button class="page-thumb" data-page="28" aria-label="الصفحة 28"><span class="thumb-no">28</span><img src="pdf-pages/day1/page-028.jpg" alt="صفحة 28" loading="lazy"><span class="thumb-cap">صفحة 28</span></button>
+        <button class="page-thumb" data-page="29" aria-label="الصفحة 29"><span class="thumb-no">29</span><img src="pdf-pages/day1/page-029.jpg" alt="صفحة 29" loading="lazy"><span class="thumb-cap">صفحة 29</span></button>
+        <button class="page-thumb" data-page="30" aria-label="الصفحة 30"><span class="thumb-no">30</span><img src="pdf-pages/day1/page-030.jpg" alt="صفحة 30" loading="lazy"><span class="thumb-cap">صفحة 30</span></button>
+        <button class="page-thumb" data-page="31" aria-label="الصفحة 31"><span class="thumb-no">31</span><img src="pdf-pages/day1/page-031.jpg" alt="صفحة 31" loading="lazy"><span class="thumb-cap">صفحة 31</span></button>
+        <button class="page-thumb" data-page="32" aria-label="الصفحة 32"><span class="thumb-no">32</span><img src="pdf-pages/day1/page-032.jpg" alt="صفحة 32" loading="lazy"><span class="thumb-cap">صفحة 32</span></button>
+        <button class="page-thumb" data-page="33" aria-label="الصفحة 33"><span class="thumb-no">33</span><img src="pdf-pages/day1/page-033.jpg" alt="صفحة 33" loading="lazy"><span class="thumb-cap">صفحة 33</span></button>
+        <button class="page-thumb" data-page="34" aria-label="الصفحة 34"><span class="thumb-no">34</span><img src="pdf-pages/day1/page-034.jpg" alt="صفحة 34" loading="lazy"><span class="thumb-cap">صفحة 34</span></button>
+        <button class="page-thumb" data-page="35" aria-label="الصفحة 35"><span class="thumb-no">35</span><img src="pdf-pages/day1/page-035.jpg" alt="صفحة 35" loading="lazy"><span class="thumb-cap">صفحة 35</span></button>
+        <button class="page-thumb" data-page="36" aria-label="الصفحة 36"><span class="thumb-no">36</span><img src="pdf-pages/day1/page-036.jpg" alt="صفحة 36" loading="lazy"><span class="thumb-cap">صفحة 36</span></button>
+        <button class="page-thumb" data-page="37" aria-label="الصفحة 37"><span class="thumb-no">37</span><img src="pdf-pages/day1/page-037.jpg" alt="صفحة 37" loading="lazy"><span class="thumb-cap">صفحة 37</span></button>
+        <button class="page-thumb" data-page="38" aria-label="الصفحة 38"><span class="thumb-no">38</span><img src="pdf-pages/day1/page-038.jpg" alt="صفحة 38" loading="lazy"><span class="thumb-cap">صفحة 38</span></button>
+        <button class="page-thumb" data-page="39" aria-label="الصفحة 39"><span class="thumb-no">39</span><img src="pdf-pages/day1/page-039.jpg" alt="صفحة 39" loading="lazy"><span class="thumb-cap">صفحة 39</span></button>
+        <button class="page-thumb" data-page="40" aria-label="الصفحة 40"><span class="thumb-no">40</span><img src="pdf-pages/day1/page-040.jpg" alt="صفحة 40" loading="lazy"><span class="thumb-cap">صفحة 40</span></button>
+        <button class="page-thumb" data-page="41" aria-label="الصفحة 41"><span class="thumb-no">41</span><img src="pdf-pages/day1/page-041.jpg" alt="صفحة 41" loading="lazy"><span class="thumb-cap">صفحة 41</span></button>
+        <button class="page-thumb" data-page="42" aria-label="الصفحة 42"><span class="thumb-no">42</span><img src="pdf-pages/day1/page-042.jpg" alt="صفحة 42" loading="lazy"><span class="thumb-cap">صفحة 42</span></button>
+        <button class="page-thumb" data-page="43" aria-label="الصفحة 43"><span class="thumb-no">43</span><img src="pdf-pages/day1/page-043.jpg" alt="صفحة 43" loading="lazy"><span class="thumb-cap">صفحة 43</span></button>
+        <button class="page-thumb" data-page="44" aria-label="الصفحة 44"><span class="thumb-no">44</span><img src="pdf-pages/day1/page-044.jpg" alt="صفحة 44" loading="lazy"><span class="thumb-cap">صفحة 44</span></button>
+        <button class="page-thumb" data-page="45" aria-label="الصفحة 45"><span class="thumb-no">45</span><img src="pdf-pages/day1/page-045.jpg" alt="صفحة 45" loading="lazy"><span class="thumb-cap">صفحة 45</span></button>
+        <button class="page-thumb" data-page="46" aria-label="الصفحة 46"><span class="thumb-no">46</span><img src="pdf-pages/day1/page-046.jpg" alt="صفحة 46" loading="lazy"><span class="thumb-cap">صفحة 46</span></button>
+        <button class="page-thumb" data-page="47" aria-label="الصفحة 47"><span class="thumb-no">47</span><img src="pdf-pages/day1/page-047.jpg" alt="صفحة 47" loading="lazy"><span class="thumb-cap">صفحة 47</span></button>
+        <button class="page-thumb" data-page="48" aria-label="الصفحة 48"><span class="thumb-no">48</span><img src="pdf-pages/day1/page-048.jpg" alt="صفحة 48" loading="lazy"><span class="thumb-cap">صفحة 48</span></button>
+        <button class="page-thumb" data-page="49" aria-label="الصفحة 49"><span class="thumb-no">49</span><img src="pdf-pages/day1/page-049.jpg" alt="صفحة 49" loading="lazy"><span class="thumb-cap">صفحة 49</span></button>
+        <button class="page-thumb" data-page="50" aria-label="الصفحة 50"><span class="thumb-no">50</span><img src="pdf-pages/day1/page-050.jpg" alt="صفحة 50" loading="lazy"><span class="thumb-cap">صفحة 50</span></button>
+        <button class="page-thumb" data-page="51" aria-label="الصفحة 51"><span class="thumb-no">51</span><img src="pdf-pages/day1/page-051.jpg" alt="صفحة 51" loading="lazy"><span class="thumb-cap">صفحة 51</span></button>
+        <button class="page-thumb" data-page="52" aria-label="الصفحة 52"><span class="thumb-no">52</span><img src="pdf-pages/day1/page-052.jpg" alt="صفحة 52" loading="lazy"><span class="thumb-cap">صفحة 52</span></button>
+        <button class="page-thumb" data-page="53" aria-label="الصفحة 53"><span class="thumb-no">53</span><img src="pdf-pages/day1/page-053.jpg" alt="صفحة 53" loading="lazy"><span class="thumb-cap">صفحة 53</span></button>
+        <button class="page-thumb" data-page="54" aria-label="الصفحة 54"><span class="thumb-no">54</span><img src="pdf-pages/day1/page-054.jpg" alt="صفحة 54" loading="lazy"><span class="thumb-cap">صفحة 54</span></button>
+        <button class="page-thumb" data-page="55" aria-label="الصفحة 55"><span class="thumb-no">55</span><img src="pdf-pages/day1/page-055.jpg" alt="صفحة 55" loading="lazy"><span class="thumb-cap">صفحة 55</span></button>
+        <button class="page-thumb" data-page="56" aria-label="الصفحة 56"><span class="thumb-no">56</span><img src="pdf-pages/day1/page-056.jpg" alt="صفحة 56" loading="lazy"><span class="thumb-cap">صفحة 56</span></button>
+        <button class="page-thumb" data-page="57" aria-label="الصفحة 57"><span class="thumb-no">57</span><img src="pdf-pages/day1/page-057.jpg" alt="صفحة 57" loading="lazy"><span class="thumb-cap">صفحة 57</span></button>
+        <button class="page-thumb" data-page="58" aria-label="الصفحة 58"><span class="thumb-no">58</span><img src="pdf-pages/day1/page-058.jpg" alt="صفحة 58" loading="lazy"><span class="thumb-cap">صفحة 58</span></button>
+        <button class="page-thumb" data-page="59" aria-label="الصفحة 59"><span class="thumb-no">59</span><img src="pdf-pages/day1/page-059.jpg" alt="صفحة 59" loading="lazy"><span class="thumb-cap">صفحة 59</span></button>
+        <button class="page-thumb" data-page="60" aria-label="الصفحة 60"><span class="thumb-no">60</span><img src="pdf-pages/day1/page-060.jpg" alt="صفحة 60" loading="lazy"><span class="thumb-cap">صفحة 60</span></button>
+        <button class="page-thumb" data-page="61" aria-label="الصفحة 61"><span class="thumb-no">61</span><img src="pdf-pages/day1/page-061.jpg" alt="صفحة 61" loading="lazy"><span class="thumb-cap">صفحة 61</span></button>
+        <button class="page-thumb" data-page="62" aria-label="الصفحة 62"><span class="thumb-no">62</span><img src="pdf-pages/day1/page-062.jpg" alt="صفحة 62" loading="lazy"><span class="thumb-cap">صفحة 62</span></button>
+        <button class="page-thumb" data-page="63" aria-label="الصفحة 63"><span class="thumb-no">63</span><img src="pdf-pages/day1/page-063.jpg" alt="صفحة 63" loading="lazy"><span class="thumb-cap">صفحة 63</span></button>
+        <button class="page-thumb" data-page="64" aria-label="الصفحة 64"><span class="thumb-no">64</span><img src="pdf-pages/day1/page-064.jpg" alt="صفحة 64" loading="lazy"><span class="thumb-cap">صفحة 64</span></button>
+        <button class="page-thumb" data-page="65" aria-label="الصفحة 65"><span class="thumb-no">65</span><img src="pdf-pages/day1/page-065.jpg" alt="صفحة 65" loading="lazy"><span class="thumb-cap">صفحة 65</span></button>
+        <button class="page-thumb" data-page="66" aria-label="الصفحة 66"><span class="thumb-no">66</span><img src="pdf-pages/day1/page-066.jpg" alt="صفحة 66" loading="lazy"><span class="thumb-cap">صفحة 66</span></button>
+        <button class="page-thumb" data-page="67" aria-label="الصفحة 67"><span class="thumb-no">67</span><img src="pdf-pages/day1/page-067.jpg" alt="صفحة 67" loading="lazy"><span class="thumb-cap">صفحة 67</span></button>
+        <button class="page-thumb" data-page="68" aria-label="الصفحة 68"><span class="thumb-no">68</span><img src="pdf-pages/day1/page-068.jpg" alt="صفحة 68" loading="lazy"><span class="thumb-cap">صفحة 68</span></button>
+        <button class="page-thumb" data-page="69" aria-label="الصفحة 69"><span class="thumb-no">69</span><img src="pdf-pages/day1/page-069.jpg" alt="صفحة 69" loading="lazy"><span class="thumb-cap">صفحة 69</span></button>
+        <button class="page-thumb" data-page="70" aria-label="الصفحة 70"><span class="thumb-no">70</span><img src="pdf-pages/day1/page-070.jpg" alt="صفحة 70" loading="lazy"><span class="thumb-cap">صفحة 70</span></button>
+        <button class="page-thumb" data-page="71" aria-label="الصفحة 71"><span class="thumb-no">71</span><img src="pdf-pages/day1/page-071.jpg" alt="صفحة 71" loading="lazy"><span class="thumb-cap">صفحة 71</span></button>
+        <button class="page-thumb" data-page="72" aria-label="الصفحة 72"><span class="thumb-no">72</span><img src="pdf-pages/day1/page-072.jpg" alt="صفحة 72" loading="lazy"><span class="thumb-cap">صفحة 72</span></button>
+        <button class="page-thumb" data-page="73" aria-label="الصفحة 73"><span class="thumb-no">73</span><img src="pdf-pages/day1/page-073.jpg" alt="صفحة 73" loading="lazy"><span class="thumb-cap">صفحة 73</span></button>
+        <button class="page-thumb" data-page="74" aria-label="الصفحة 74"><span class="thumb-no">74</span><img src="pdf-pages/day1/page-074.jpg" alt="صفحة 74" loading="lazy"><span class="thumb-cap">صفحة 74</span></button>
+        <button class="page-thumb" data-page="75" aria-label="الصفحة 75"><span class="thumb-no">75</span><img src="pdf-pages/day1/page-075.jpg" alt="صفحة 75" loading="lazy"><span class="thumb-cap">صفحة 75</span></button>
+        <button class="page-thumb" data-page="76" aria-label="الصفحة 76"><span class="thumb-no">76</span><img src="pdf-pages/day1/page-076.jpg" alt="صفحة 76" loading="lazy"><span class="thumb-cap">صفحة 76</span></button>
+        <button class="page-thumb" data-page="77" aria-label="الصفحة 77"><span class="thumb-no">77</span><img src="pdf-pages/day1/page-077.jpg" alt="صفحة 77" loading="lazy"><span class="thumb-cap">صفحة 77</span></button>
+        <button class="page-thumb" data-page="78" aria-label="الصفحة 78"><span class="thumb-no">78</span><img src="pdf-pages/day1/page-078.jpg" alt="صفحة 78" loading="lazy"><span class="thumb-cap">صفحة 78</span></button>
+        <button class="page-thumb" data-page="79" aria-label="الصفحة 79"><span class="thumb-no">79</span><img src="pdf-pages/day1/page-079.jpg" alt="صفحة 79" loading="lazy"><span class="thumb-cap">صفحة 79</span></button>
+        <button class="page-thumb" data-page="80" aria-label="الصفحة 80"><span class="thumb-no">80</span><img src="pdf-pages/day1/page-080.jpg" alt="صفحة 80" loading="lazy"><span class="thumb-cap">صفحة 80</span></button>
+        <button class="page-thumb" data-page="81" aria-label="الصفحة 81"><span class="thumb-no">81</span><img src="pdf-pages/day1/page-081.jpg" alt="صفحة 81" loading="lazy"><span class="thumb-cap">صفحة 81</span></button>
+        <button class="page-thumb" data-page="82" aria-label="الصفحة 82"><span class="thumb-no">82</span><img src="pdf-pages/day1/page-082.jpg" alt="صفحة 82" loading="lazy"><span class="thumb-cap">صفحة 82</span></button>
+        <button class="page-thumb" data-page="83" aria-label="الصفحة 83"><span class="thumb-no">83</span><img src="pdf-pages/day1/page-083.jpg" alt="صفحة 83" loading="lazy"><span class="thumb-cap">صفحة 83</span></button>
+        <button class="page-thumb" data-page="84" aria-label="الصفحة 84"><span class="thumb-no">84</span><img src="pdf-pages/day1/page-084.jpg" alt="صفحة 84" loading="lazy"><span class="thumb-cap">صفحة 84</span></button>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  برنامج التأهيل التربوي للمعلمين الجدد — اليوم الأول | <a href="index.html">الرئيسية</a>
+</footer>
+
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="عرض الصفحة">
+  <button class="lb-close" id="lbClose" onclick="closeLightbox()" aria-label="إغلاق العرض">✕ إغلاق</button>
+  <button class="lb-nav lb-prev" id="lbPrev" onclick="lightboxNav(-1)" aria-label="الصفحة السابقة">➡️</button>
+  <figure class="lb-figure" onclick="event.stopPropagation()">
+    <img id="lbImage" src="" alt="">
+    <figcaption id="lbCaption">الصفحة 1</figcaption>
+  </figure>
+  <button class="lb-nav lb-next" id="lbNext" onclick="lightboxNav(1)" aria-label="الصفحة التالية">⬅️</button>
+  <div class="lb-tip">استخدم الأسهم للتنقّل، وEsc للإغلاق</div>
+</div>
+
+<script>
+  var TOTAL = 84;
+  var currentPage = 1;
+  var pdfFile = 'day1.pdf';
+  var frame = document.getElementById('pdfFrame');
+  var strip = document.getElementById('filmstrip');
+  var pageInfo = document.getElementById('pageInfo');
+  var pageInput = document.getElementById('pageInput');
+  var prevBtn = document.getElementById('prevBtn');
+  var nextBtn = document.getElementById('nextBtn');
+
+  function goToPage(n){
+    n = parseInt(n, 10);
+    if(!n || n < 1) n = 1;
+    if(n > TOTAL) n = TOTAL;
+    currentPage = n;
+    frame.src = pdfFile + '#page=' + n + '&toolbar=1&navpanes=0';
+    pageInfo.textContent = 'الصفحة ' + n + ' من ' + TOTAL;
+    pageInput.value = n;
+    prevBtn.disabled = (n === 1);
+    nextBtn.disabled = (n === TOTAL);
+    var active = strip.querySelector('.page-thumb[data-page="' + n + '"]');
+    var all = strip.querySelectorAll('.page-thumb');
+    for(var i = 0; i < all.length; i++){ all[i].classList.toggle('active', all[i] === active); }
+    if(active){ active.scrollIntoView({behavior:'smooth', block:'nearest', inline:'center'}); }
+    if(window.history && history.replaceState){ history.replaceState(null, '', '#page=' + n); }
+  }
+
+  (function(){
+    var thumbs = strip.querySelectorAll('.page-thumb');
+    for(var i = 0; i < thumbs.length; i++){
+      thumbs[i].addEventListener('click', function(){
+        if(window.__pdfDragged) return;
+        var p = parseInt(this.getAttribute('data-page'), 10);
+        goToPage(p);
+        openLightbox(p);
+      });
+    }
+  })();
+
+  strip.addEventListener('wheel', function(e){
+    if(Math.abs(e.deltaY) > Math.abs(e.deltaX)){
+      strip.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  }, {passive:false});
+
+  var down = false, startX = 0, startScroll = 0;
+  strip.addEventListener('mousedown', function(e){
+    down = true; window.__pdfDragged = false;
+    startX = e.clientX; startScroll = strip.scrollLeft;
+  });
+  window.addEventListener('mousemove', function(e){
+    if(!down) return;
+    var dx = e.clientX - startX;
+    if(Math.abs(dx) > 5) window.__pdfDragged = true;
+    strip.scrollLeft = startScroll - dx;
+  });
+  window.addEventListener('mouseup', function(){
+    down = false;
+    window.setTimeout(function(){ window.__pdfDragged = false; }, 120);
+  });
+
+  var lb = document.getElementById('lightbox');
+  var lbImage = document.getElementById('lbImage');
+  var lbCaption = document.getElementById('lbCaption');
+  var lbPage = 1;
+  var lbFolder = 'pdf-pages/day1/';
+
+  function lbSrc(n){ return lbFolder + 'page-' + String(n).padStart(3, '0') + '.jpg'; }
+  function preloadPage(n){
+    if(n < 1 || n > TOTAL) return;
+    var im = new Image();
+    im.src = lbSrc(n);
+  }
+  function updateLightbox(){
+    lbImage.src = lbSrc(lbPage);
+    lbImage.alt = 'صفحة ' + lbPage;
+    lbCaption.textContent = 'الصفحة ' + lbPage + ' من ' + TOTAL;
+    document.getElementById('lbPrev').disabled = (lbPage === 1);
+    document.getElementById('lbNext').disabled = (lbPage === TOTAL);
+    preloadPage(lbPage - 1);
+    preloadPage(lbPage + 1);
+  }
+  function openLightbox(n){
+    lbPage = n;
+    updateLightbox();
+    lb.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeLightbox(){
+    lb.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function lightboxNav(d){
+    var n = lbPage + d;
+    if(n < 1 || n > TOTAL) return;
+    lbPage = n;
+    goToPage(n);
+    updateLightbox();
+  }
+  lb.addEventListener('click', function(e){ if(e.target === lb) closeLightbox(); });
+
+  document.addEventListener('keydown', function(e){
+    if(lb.classList.contains('open')){
+      if(e.key === 'Escape'){ closeLightbox(); e.preventDefault(); }
+      if(e.key === 'ArrowLeft'){ lightboxNav(1); e.preventDefault(); }
+      if(e.key === 'ArrowRight'){ lightboxNav(-1); e.preventDefault(); }
+      return;
+    }
+    if(e.target && e.target.tagName === 'INPUT') return;
+    if(e.key === 'ArrowLeft'){ goToPage(currentPage + 1); e.preventDefault(); }
+    if(e.key === 'ArrowRight'){ goToPage(currentPage - 1); e.preventDefault(); }
+    if(e.key === 'Home'){ goToPage(1); e.preventDefault(); }
+    if(e.key === 'End'){ goToPage(TOTAL); e.preventDefault(); }
+  });
+
+  var m = window.location.hash.match(/page=(\d+)/);
+  goToPage(m ? parseInt(m[1], 10) : 1);
+</script>
+</body>
+</html>
